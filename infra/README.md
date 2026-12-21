@@ -6,9 +6,13 @@ ARM templates for the Logic Apps that drive the scraper in production:
 | --- | --- | --- |
 | `f1-fantasy-scraper-runner` | HTTP request | Starts the scraper ACI using its managed identity. |
 | `f1-fantasy-scraper-scheduler` | Fri/Sat at :15 and :45 UTC | Triggers the runner when `FP1 < now < Qualifying` for any cached round. |
-| `f1-fantasy-scraper-scheduler-post-race` | Monday at 02:00 UTC | Triggers the runner after the weekend. |
+| `f1-fantasy-scraper-scheduler-post-race` | Monday at 02:00 UTC | Triggers only after a race scheduled for Saturday or Sunday UTC. |
 
-The weekend scheduler reads `jolpica/calendar.json` with its managed identity.
+Both schedulers read `jolpica/calendar.json` with their own managed identities.
+A valid calendar from a different UTC year ends the check successfully.
+The Monday check requires exactly one race dated the preceding Saturday or
+Sunday UTC, including the finale. It uses the scheduled date, so no start
+time is needed. It cannot detect a cancellation absent from the calendar.
 The deployment assigns Storage Blob Data Reader on the existing storage
 container. An invalid or unavailable calendar alerts and skips the runner.
 
@@ -88,6 +92,6 @@ az deployment group create \
 
 - **Runner uses System-Assigned Managed Identity** (no Azure API Connection needed). The MSI must hold a role granting `Microsoft.ContainerInstance/containerGroups/start/action` on the ACI — Contributor at the ACI scope is the simplest fit.
 - **Scheduler -> Runner auth is SAS**: the scheduler template calls `listCallbackUrl()` at deploy time, so the SAS-signed URL is always fresh and never hardcoded in source.
-- **Two single-trigger scheduler Logic Apps:** `f1-fantasy-scraper-scheduler` handles the Fri/Sat FP1-to-Qualifying window check. `f1-fantasy-scraper-scheduler-post-race` handles the post-race 02:00/10:00/18:00 UTC runner calls. Splitting the workflows keeps each one compatible with the Azure Logic Apps Designer.
+- **Two single-trigger scheduler Logic Apps:** `f1-fantasy-scraper-scheduler` handles the Fri/Sat FP1-to-Qualifying window check. `f1-fantasy-scraper-scheduler-post-race` checks the previous weekend on Mondays at 02:00 UTC. Splitting the workflows keeps each one compatible with the Azure Logic Apps Designer.
 - **Idempotent:** Re-running the deployment updates the workflow definitions in place.
 - **Replacing existing portal-created Logic Apps:** The first deploy will overwrite the current definitions. Behavior is equivalent but action names differ (e.g., `Start_ACI` replaces the previous `aci-1` connector action).
