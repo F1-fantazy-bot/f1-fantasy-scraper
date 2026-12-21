@@ -13,8 +13,11 @@ A valid calendar from a different UTC year ends the check successfully.
 The Monday check requires exactly one race dated the preceding Saturday or
 Sunday UTC, including the finale. It uses the scheduled date, so no start
 time is needed. It cannot detect a cancellation absent from the calendar.
-The deployment assigns Storage Blob Data Reader on the existing storage
-container. An invalid or unavailable calendar alerts and skips the runner.
+Routine incremental deployments reuse the scheduler's existing Storage Blob
+Data Reader grant. For a new or recreated identity, use an account with role
+assignment permission and append `grantCalendarReader=true` to the ARM
+deployment's `--parameters` arguments. Allow the container grant to propagate
+before testing the calendar read. An invalid or unavailable calendar alerts and skips the runner.
 
 ## Layout
 
